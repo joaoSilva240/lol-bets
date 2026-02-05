@@ -1,6 +1,7 @@
 "use server";
 
 import { getAccountByRiotId, getSummonerByPuuid, getProfileIconUrl, getRecentMatches, getMatchSummary, type MatchSummary } from "@/lib/riot-api";
+import { getActiveMatchAction, type CustomMatch } from "@/app/actions/betting";
 
 export interface SearchResult {
     puuid: string;
@@ -9,6 +10,7 @@ export interface SearchResult {
     level: number;
     iconUrl: string;
     recentMatches: MatchSummary[];
+    activeMatch?: CustomMatch; // P2P Betting Match
 }
 
 export async function searchPlayerAction(query: string): Promise<{ success: boolean; data?: SearchResult; error?: string }> {
@@ -29,10 +31,11 @@ export async function searchPlayerAction(query: string): Promise<{ success: bool
         const account = await getAccountByRiotId(gameName, tagLine);
         console.log(`[Search] Account found: ${account.puuid.substring(0, 10)}...`);
 
-        // 2. Parallel Fetch: Summoner Info + Recent Matches IDs
-        const [summoner, matchIds] = await Promise.all([
+        // 2. Parallel Fetch: Summoner Info + Recent Matches IDs + Active Betting Match
+        const [summoner, matchIds, activeMatchRes] = await Promise.all([
             getSummonerByPuuid(account.puuid),
-            getRecentMatches(account.puuid, 5) // Fetch last 5 matches
+            getRecentMatches(account.puuid, 5), // Fetch last 5 matches
+            getActiveMatchAction(account.puuid) // Check DB for P2P match
         ]);
 
         console.log(`[Search] Summoner Level: ${summoner.summonerLevel}, Matches Found: ${matchIds.length}`);
@@ -52,6 +55,7 @@ export async function searchPlayerAction(query: string): Promise<{ success: bool
                 level: summoner.summonerLevel,
                 iconUrl: getProfileIconUrl(summoner.profileIconId),
                 recentMatches: recentMatches,
+                activeMatch: activeMatchRes.data,
             },
         };
     } catch (error: any) {
