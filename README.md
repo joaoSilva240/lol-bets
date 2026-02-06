@@ -1,36 +1,68 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# 🎮 LoL Bets - P2P Betting Platform
 
-## Getting Started
+![LoL Bets Header](./Docs/screenshot.png)
 
-First, run the development server:
+Uma plataforma de apostas **Peer-to-Peer (P2P)** para League of Legends, com design inspirado na estética premium da Riot Games (Valorant style) e integração em tempo real com a Riot Games API.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+## ✨ Funcionalidades
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+- **🔍 Busca de Jogadores**: Pesquisa instantânea por Riot ID para visualizar histórico de partidas e status atual.
+- **🤝 Apostas P2P Manuais**: Sistema onde o criador da partida define as condições e atua como o oráculo do resultado.
+- **💰 Sistema de Pontos**: Economia virtual interna com débito automático ao apostar e crédito instantâneo ao vencer.
+- **🔥 Payout 2x**: Vencedores recebem automaticamente o dobro do valor apostado.
+- **📜 Histórico Permanente**: Registro persistente de todas as apostas realizadas, resultados e lucros/perdas.
+- **🔐 Autenticação Segura**: Gerenciamento de sessão via Supabase Auth com proteção de rotas.
+- **⚡ Dashboard Dinâmico**: Widgets interativos que mudam de estado de acordo com o status da partida (Aberto, Em Andamento, Resolvido).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## 🚀 Tech Stack
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- **Frontend**: [Next.js 16](https://nextjs.org/) (App Router)
+- **Estilização**: [Tailwind CSS](https://tailwindcss.com/) + [shadcn/ui](https://ui.shadcn.com/)
+- **Backend & Database**: [Supabase](https://supabase.com/)
+- **Auth**: Supabase Auth
+- **API Externa**: [Riot Games API](https://developer.riotgames.com/)
+- **Icons**: [Lucide React](https://lucide.dev/)
 
-## Learn More
+## 🛠️ Configuração Local
 
-To learn more about Next.js, take a look at the following resources:
+1.  **Clone o repositório**:
+    ```bash
+    git clone https://github.com/joaoSilva240/lol-bets.git
+    cd lol-bets
+    ```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+2.  **Instale as dependências**:
+    ```bash
+    npm install
+    ```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+3.  **Variáveis de Ambiente**:
+    Crie um arquivo `.env.local` na raiz com as seguintes chaves:
+    ```env
+    NEXT_PUBLIC_SUPABASE_URL=seu_url_supabase
+    NEXT_PUBLIC_SUPABASE_ANON_KEY=sua_chave_anon
+    SUPABASE_SERVICE_ROLE_KEY=sua_chave_service_role
+    RIOT_API_KEY=sua_chave_riot_api
+    ```
 
-## Deploy on Vercel
+4.  **Execute o servidor de desenvolvimento**:
+    ```bash
+    npm run dev
+    ```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## 📐 Arquitetura de Planjejamento
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Este projeto foi desenvolvido utilizando o framework **DOE (Directives Orchestration Execution)**. Todos os passos técnicos e decisões de design estão documentados na pasta `/directives`.
+
+## 📁 Estrutura de Pastas
+
+- `/src/app`: Rotas e Server Actions.
+- `/src/components`: Componentes UI reutilizáveis.
+- `/src/utils/supabase`: Configurações do cliente e servidor Supabase.
+- `/src/lib`: Wrappers de API externas.
+- `/directives`: Documentação técnica do ciclo de vida do projeto.
+- `/Docs`: Ativos de documentação e prints da aplicação.
+
+---
+
+Desenvolvido com 🎯 para entusiastas de eSports.

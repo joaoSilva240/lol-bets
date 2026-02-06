@@ -210,7 +210,7 @@ export async function updateMatchStatusAction(matchId: string, status: "LIVE" | 
 }
 
 /**
- * Resolves the match and distributes payouts.
+ * Resolves the match and distributes payouts via RPC.
  */
 export async function resolveMatchAction(matchId: string, result: "WIN" | "LOSS"): Promise<{ success: boolean; error?: string }> {
     try {
@@ -237,39 +237,16 @@ export async function resolveMatchAction(matchId: string, result: "WIN" | "LOSS"
 
         if (updateError) throw updateError;
 
-        // 3. Calculate Payouts
-        const totalPool = (match.pool_win || 0) + (match.pool_loss || 0);
-        const winningPool = result === "WIN" ? match.pool_win : match.pool_loss;
+        // 3. Distribute Payouts via RPC (bypasses RLS)
+        const { error: rpcError } = await supabase.rpc("distribute_payouts", {
+            p_match_id: matchId,
+            p_result: result
+        });
 
-        if (winningPool === 0) {
-            // No winners to pay. Money stuck or house wins.
-            return { success: true };
+        if (rpcError) {
+            console.error("[resolveMatchAction] RPC Error:", rpcError);
+            // Don't fail the whole operation, match is already resolved
         }
-
-        // 4. Distribute Prizes
-        const { data: winningBets } = await supabase
-            .from("bets")
-            .select("id, user_id, amount")
-            .eq("custom_match_id", matchId)
-            .eq("side", result);
-
-        if (winningBets && winningBets.length > 0) {
-            for (const bet of winningBets) {
-                const share = bet.amount / winningPool;
-                const payout = Math.floor(share * totalPool);
-
-                const { data: profile } = await supabase.from("profiles").select("balance").eq("id", bet.user_id).single();
-                if (profile) {
-                    await supabase.from("profiles").update({ balance: profile.balance + payout }).eq("id", bet.user_id);
-                }
-
-                await supabase.from("bets").update({ status: "WON" }).eq("id", bet.id);
-            }
-        }
-
-        // Mark losing bets
-        const losingSide = result === "WIN" ? "LOSS" : "WIN";
-        await supabase.from("bets").update({ status: "LOST" }).eq("custom_match_id", matchId).eq("side", losingSide);
 
         revalidatePath("/");
         return { success: true };

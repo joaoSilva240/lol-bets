@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Search, Wallet, Loader2, Trophy, Skull, Sword, PlayCircle, Gavel, AlertCircle } from "lucide-react";
+import { Search, Wallet, Loader2, Trophy, Skull, Sword, PlayCircle, Gavel, AlertCircle, LogOut } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Slider } from "@/components/ui/slider";
 import { searchPlayerAction, type SearchResult } from "@/app/actions/search";
 import { createMatchAction, placeBetAction, updateMatchStatusAction, resolveMatchAction } from "@/app/actions/betting";
+import { getUserBalanceAction, getBetHistoryAction, getUserBetHistoryAction, type BetHistoryItem, type UserBetHistory } from "@/app/actions/user";
 import { formatDistanceToNow } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { getChampionSplashUrl } from "@/lib/riot-api";
@@ -22,11 +23,22 @@ export default function Home() {
     const [betAmount, setBetAmount] = useState([100]);
     const [currentUserId, setCurrentUserId] = useState<string | null>(null);
     const [actionLoading, setActionLoading] = useState(false);
+    const [userBalance, setUserBalance] = useState<number>(0);
+    const [betHistory, setBetHistory] = useState<BetHistoryItem[]>([]);
+    const [userBetHistory, setUserBetHistory] = useState<UserBetHistory[]>([]);
 
     useEffect(() => {
         const supabase = createClient();
         supabase.auth.getUser().then(({ data }) => {
             if (data.user) setCurrentUserId(data.user.id);
+        });
+        // Fetch user balance
+        getUserBalanceAction().then(({ balance }) => {
+            if (balance !== null) setUserBalance(balance);
+        });
+        // Fetch permanent bet history
+        getUserBetHistoryAction().then(({ data }) => {
+            if (data) setUserBetHistory(data);
         });
     }, []);
 
@@ -73,6 +85,10 @@ export default function Home() {
         const res = await placeBetAction(result.activeMatch.id, side, betAmount[0]);
         if (res.success) {
             alert("Aposta realizada com sucesso!");
+            // Refresh balance after bet
+            getUserBalanceAction().then(({ balance }) => {
+                if (balance !== null) setUserBalance(balance);
+            });
             handleSearch({ preventDefault: () => { } } as any);
         } else {
             alert(res.error);
@@ -97,14 +113,33 @@ export default function Home() {
         if (!result?.activeMatch) return;
         if (!confirm(`Confirmar resultado: ${outcome === "WIN" ? "VITÓRIA" : "DERROTA"}? Pontos serão distribuídos.`)) return;
         setActionLoading(true);
-        const res = await resolveMatchAction(result.activeMatch.id, outcome);
+        const matchId = result.activeMatch.id;
+        const res = await resolveMatchAction(matchId, outcome);
         if (res.success) {
             alert("Partida finalizada e pagamentos distribuídos!");
+            // Refresh balance after payout
+            getUserBalanceAction().then(({ balance }) => {
+                if (balance !== null) setUserBalance(balance);
+            });
+            // Fetch bet history for resolved match (temp display)
+            getBetHistoryAction(matchId).then(({ data }) => {
+                if (data) setBetHistory(data);
+            });
+            // Refresh permanent bet history
+            getUserBetHistoryAction().then(({ data }) => {
+                if (data) setUserBetHistory(data);
+            });
             handleSearch({ preventDefault: () => { } } as any);
         } else {
             alert(res.error);
         }
         setActionLoading(false);
+    }
+
+    async function handleLogout() {
+        const supabase = createClient();
+        await supabase.auth.signOut();
+        window.location.href = "/";
     }
 
     const bgImage = result?.recentMatches?.[0]?.championName
@@ -139,25 +174,66 @@ export default function Home() {
                 <div className="flex items-center gap-3 shrink-0">
                     <div className="flex flex-col items-end mr-1">
                         <span className="text-[10px] text-muted-foreground font-bold tracking-wider uppercase">Saldo</span>
-                        <span className="text-sm font-bold font-mono leading-none">24,500 <span className="text-[10px] text-primary">PTS</span></span>
+                        <span className="text-sm font-bold font-mono leading-none">{userBalance.toLocaleString('pt-BR')} <span className="text-[10px] text-primary">PTS</span></span>
                     </div>
                     <div className="bg-secondary p-2 rounded-full">
                         <Wallet className="w-5 h-5 text-primary" />
                     </div>
+                    <button
+                        onClick={handleLogout}
+                        className="bg-rose-500/20 hover:bg-rose-500 p-2 rounded-full transition-all group"
+                        title="Sair"
+                    >
+                        <LogOut className="w-5 h-5 text-rose-400 group-hover:text-white" />
+                    </button>
                 </div>
             </header>
 
             <main className="flex-1 pt-20 pb-6 px-4 flex items-center justify-center overflow-y-auto w-full">
 
                 {!result && !loading && !error && (
-                    <div className="text-center space-y-4 max-w-md animate-in fade-in zoom-in-95 duration-500">
-                        <div className="w-20 h-20 bg-secondary/30 rounded-full flex items-center justify-center mx-auto mb-6">
-                            <Search className="w-10 h-10 text-muted-foreground/40" />
-                        </div>
-                        <h2 className="text-2xl font-bold text-muted-foreground">Encontre seu alvo</h2>
-                        <p className="text-sm text-muted-foreground/60">
-                            Digite o Riot ID acima para ver o histórico e gerenciar apostas P2P de forma manual.
-                        </p>
+                    <div className="w-full max-w-2xl space-y-6 animate-in fade-in zoom-in-95 duration-500">
+
+
+                        {/* Permanent Bet History */}
+                        {userBetHistory.length > 0 && (
+                            <div className="bg-card/50 backdrop-blur-xl border border-white/10 rounded-2xl p-4 space-y-3">
+                                <div className="flex items-center gap-2 border-b border-white/5 pb-2">
+                                    <Gavel className="w-4 h-4 text-primary" />
+                                    <h3 className="text-sm font-bold uppercase text-muted-foreground">Seu Histórico de Apostas</h3>
+                                </div>
+                                <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
+                                    {userBetHistory.map((bet) => (
+                                        <div
+                                            key={bet.id}
+                                            className={`flex items-center justify-between p-3 rounded-lg text-sm ${bet.status === 'WON' ? 'bg-emerald-500/10 border border-emerald-500/20' : 'bg-rose-500/10 border border-rose-500/20'}`}
+                                        >
+                                            <div className="flex items-center gap-3">
+                                                {bet.status === 'WON' ? (
+                                                    <Trophy className="w-5 h-5 text-emerald-400" />
+                                                ) : (
+                                                    <Skull className="w-5 h-5 text-rose-400" />
+                                                )}
+                                                <div>
+                                                    <span className="font-bold text-white">{bet.target_player_name}</span>
+                                                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                                                        <span>Apostou em: {bet.side === 'WIN' ? 'Vitória' : 'Derrota'}</span>
+                                                        <span className="w-1 h-1 bg-muted-foreground rounded-full" />
+                                                        <span>Resultado: {bet.result === 'WIN' ? 'Vitória' : 'Derrota'}</span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div className="text-right">
+                                                <span className={`font-bold font-mono text-lg ${bet.status === 'WON' ? 'text-emerald-400' : 'text-rose-400'}`}>
+                                                    {bet.status === 'WON' ? '+' : '-'}{bet.status === 'WON' ? bet.payout : bet.amount}
+                                                </span>
+                                                <div className="text-[10px] text-muted-foreground">PTS</div>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
                     </div>
                 )}
 
@@ -286,6 +362,34 @@ export default function Home() {
                                                     </button>
                                                 </div>
                                             )}
+                                        </div>
+                                    )}
+
+                                    {/* BET HISTORY SECTION */}
+                                    {betHistory.length > 0 && (
+                                        <div className="bg-secondary/10 backdrop-blur-md rounded-xl p-4 border border-white/5 space-y-3 animate-in fade-in slide-in-from-bottom-4">
+                                            <div className="flex items-center gap-2 border-b border-white/5 pb-2">
+                                                <Gavel className="w-4 h-4 text-primary" />
+                                                <h4 className="text-xs font-bold uppercase text-muted-foreground">Histórico da Última Partida</h4>
+                                            </div>
+                                            <div className="space-y-2 max-h-40 overflow-y-auto">
+                                                {betHistory.map((bet) => (
+                                                    <div key={bet.id} className={`flex items-center justify-between p-2 rounded-lg text-xs ${bet.status === 'WON' ? 'bg-emerald-500/10 border border-emerald-500/20' : 'bg-rose-500/10 border border-rose-500/20'}`}>
+                                                        <div className="flex items-center gap-2">
+                                                            {bet.status === 'WON' ? <Trophy className="w-3.5 h-3.5 text-emerald-400" /> : <Skull className="w-3.5 h-3.5 text-rose-400" />}
+                                                            <span className="font-mono text-muted-foreground">{bet.user_email}</span>
+                                                        </div>
+                                                        <div className="flex items-center gap-3">
+                                                            <Badge variant="outline" className={`text-[10px] ${bet.side === 'WIN' ? 'border-emerald-500/30 text-emerald-400' : 'border-rose-500/30 text-rose-400'}`}>
+                                                                {bet.side === 'WIN' ? 'VITÓRIA' : 'DERROTA'}
+                                                            </Badge>
+                                                            <span className={`font-bold font-mono ${bet.status === 'WON' ? 'text-emerald-400' : 'text-rose-400'}`}>
+                                                                {bet.status === 'WON' ? '+' : '-'}{bet.status === 'WON' ? bet.payout : bet.amount}
+                                                            </span>
+                                                        </div>
+                                                    </div>
+                                                ))}
+                                            </div>
                                         </div>
                                     )}
 
